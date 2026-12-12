@@ -42,21 +42,24 @@ function normalizeDoctor(doc) {
     `https://i.pravatar.cc/150?u=${id}`;
 
   const appointments = {
-    total:
+    total: safeNumber(
       doc.appointments?.total ??
-      doc.totalAppointments ??
-      doc.appointmentsTotal ??
-      0,
-    completed:
+        doc.totalAppointments ??
+        doc.appointmentsTotal,
+      0
+    ),
+    completed: safeNumber(
       doc.appointments?.completed ??
-      doc.completedAppointments ??
-      doc.appointmentsCompleted ??
-      0,
-    canceled:
+        doc.completedAppointments ??
+        doc.appointmentsCompleted,
+      0
+    ),
+    canceled: safeNumber(
       doc.appointments?.canceled ??
-      doc.canceledAppointments ??
-      doc.appointmentsCanceled ??
-      0,
+        doc.canceledAppointments ??
+        doc.appointmentsCanceled,
+      0
+    ),
   };
 
   let earnings = null;
@@ -65,7 +68,7 @@ function normalizeDoctor(doc) {
   else if (doc.revenue !== undefined && doc.revenue !== null)
     earnings = safeNumber(doc.revenue, 0);
   else if (appointments.completed && fee)
-    earnings = fee * safeNumber(appointments.completed, 0);
+    earnings = fee * appointments.completed;
   else earnings = 0;
 
   return {
@@ -94,7 +97,7 @@ export default function DashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const url = `${API_BASE}/api/doctors?limit=200`;
+        const url = `${API_BASE}/api/doctors?limit=500`;
         const res = await adminFetch(url);
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
@@ -248,7 +251,7 @@ export default function DashboardPage() {
         </header>
 
         <section
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           aria-label={t("Dashboard statistics")}
         >
           {statistics.map(({ label, value, Icon, tone }) => (

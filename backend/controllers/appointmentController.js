@@ -247,6 +247,14 @@ export async function updateAppointment(req, res, next) {
         return res.status(400).json({ success: false, message: "Invalid appointment status" });
       }
       appointment.status = body.status;
+      if (
+        body.status === "Completed" &&
+        appointment.payment?.method === "Cash" &&
+        appointment.payment?.status === "Pending"
+      ) {
+        appointment.payment.status = "Paid";
+        if (!appointment.paidAt) appointment.paidAt = new Date();
+      }
     }
     if (body.notes !== undefined) appointment.notes = String(body.notes);
     if (body.date !== undefined || body.time !== undefined) {

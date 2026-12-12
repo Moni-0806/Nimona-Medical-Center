@@ -218,8 +218,24 @@ export async function getDoctors(req, res, next) {
               earnings: {
                 $sum: {
                   $cond: [
-                    { $eq: ["$payment.status", "Paid"] },
-                    { $ifNull: ["$fees", 0] },
+                    {
+                      $and: [
+                        { $ne: ["$status", "Canceled"] },
+                        {
+                          $or: [
+                            { $eq: ["$payment.status", "Paid"] },
+                            { $eq: ["$status", "Completed"] },
+                          ],
+                        },
+                      ],
+                    },
+                    {
+                      $cond: [
+                        { $gt: [{ $ifNull: ["$fees", 0] }, 0] },
+                        { $ifNull: ["$fees", 0] },
+                        { $ifNull: ["$payment.amount", 0] },
+                      ],
+                    },
                     0,
                   ],
                 },
@@ -235,7 +251,7 @@ export async function getDoctors(req, res, next) {
       item.appointmentsTotal = statsForDoctor.appointmentsTotal || 0;
       item.appointmentsCompleted = statsForDoctor.appointmentsCompleted || 0;
       item.appointmentsCanceled = statsForDoctor.appointmentsCanceled || 0;
-      item.earnings = statsForDoctor.earnings || 0;
+      item.earnings = Number(statsForDoctor.earnings) || 0;
       item.raw = { ...item };
       return item;
     });

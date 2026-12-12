@@ -1,0 +1,397 @@
+@import "tailwindcss";
+
+:root {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #172033;
+  background: #edf8f4;
+  font-size: 16px;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --content-max-width: 96rem;
+  --control-min-height: 2.75rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #edf8f4;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: var(--control-min-height);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select {
+  min-height: var(--control-min-height);
+}
+
+textarea {
+  min-height: 7rem;
+}
+
+a,
+button {
+  cursor: pointer;
+}
+
+.mx-auto[class*="max-w-"]:is(div, main, nav, form) {
+  width: 100%;
+  max-width: min(100%, var(--content-max-width)) !important;
+}
+
+.text-\[9px\],
+.text-\[10px\] {
+  font-size: 0.8125rem !important;
+}
+
+.text-\[11px\],
+.text-xs {
+  font-size: 0.875rem !important;
+}
+
+.text-\[12px\] {
+  font-size: 0.9375rem !important;
+}
+
+.text-\[13px\],
+.text-sm {
+  font-size: 1rem !important;
+}
+
+main[class*="py-"] {
+  padding-top: clamp(1rem, 2vh, 1.5rem) !important;
+  padding-bottom: clamp(1rem, 2vh, 1.5rem) !important;
+}
+
+main section[class*="py-"],
+main section[class*="pt-"],
+main section[class*="pb-"] {
+  padding-top: clamp(1.25rem, 2.5vh, 1.75rem) !important;
+  padding-bottom: clamp(1.25rem, 2.5vh, 1.75rem) !important;
+}
+
+main article:not([class*="rounded-full"]),
+main form,
+main section[class*="rounded-"]:not([class*="rounded-full"]),
+main div[class*="rounded-"][class*="bg-white"]:not([class*="rounded-full"]) {
+  padding-top: clamp(1.5rem, 3vh, 1.75rem) !important;
+  padding-bottom: clamp(1.5rem, 3vh, 1.75rem) !important;
+}
+
+main button,
+footer button {
+  min-height: 3rem !important;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+main select,
+footer input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+footer select {
+  min-height: 3rem !important;
+}
+
+main textarea,
+footer textarea {
+  min-height: 9rem !important;
+}
+
+footer [class*="py-"] {
+  padding-top: clamp(1rem, 2vh, 1.5rem) !important;
+  padding-bottom: clamp(1rem, 2vh, 1.5rem) !important;
+}
+
+.home-hero-section {
+  --home-hero-gutter: clamp(1rem, 3vh, 2.25rem);
+  display: flex;
+  align-items: center;
+  padding-top: var(--home-hero-gutter) !important;
+  padding-bottom: var(--home-hero-gutter) !important;
+}
+
+.home-hero-card {
+  min-height: 520px;
+}
+
+@media (min-width: 1024px) {
+  .home-hero-section {
+    --home-hero-gutter: clamp(0.75rem, 2vh, 1.5rem);
+    height: 70vh;
+    min-height: 70vh;
+  }
+
+  .home-hero-card {
+    height: calc(70vh - var(--home-hero-gutter) - var(--home-hero-gutter));
+    min-height: 0;
+    max-height: none;
+  }
+
+  .home-hero-content {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+
+  .home-hero-logo {
+    width: clamp(4.5rem, 7.5vh, 5.75rem);
+    height: clamp(4.5rem, 7.5vh, 5.75rem);
+  }
+
+  .home-hero-title {
+    font-size: clamp(2.875rem, 5vh, 3.75rem);
+  }
+
+  .home-hero-copy {
+    font-size: clamp(1.5rem, 2.7vh, 1.875rem);
+  }
+
+  .home-hero-feature-grid {
+    margin-top: clamp(0.75rem, 1.8vh, 1.25rem);
+    gap: clamp(0.625rem, 1.2vh, 1rem);
+  }
+
+  .home-hero-badge {
+    height: clamp(2.5rem, 4.7vh, 3.25rem);
+    font-size: clamp(0.75rem, 1.45vh, 0.9rem);
+  }
+
+  .home-hero-badge-icon {
+    width: clamp(0.875rem, 1.6vh, 1.125rem);
+    height: clamp(0.875rem, 1.6vh, 1.125rem);
+  }
+
+  .home-hero-actions {
+    margin-top: clamp(0.75rem, 1.8vh, 1.25rem);
+    gap: clamp(0.625rem, 1.2vh, 1rem);
+  }
+
+  .home-hero-action {
+    height: clamp(2.75rem, 5.2vh, 3.5rem);
+    padding-right: clamp(1.25rem, 2vw, 1.75rem);
+    padding-left: clamp(1.25rem, 2vw, 1.75rem);
+    font-size: clamp(0.75rem, 1.5vh, 0.9rem);
+  }
+
+  .home-hero-action-icon {
+    width: clamp(0.875rem, 1.7vh, 1.125rem);
+    height: clamp(0.875rem, 1.7vh, 1.125rem);
+  }
+}
+
+@media (max-width: 767px) {
+  .home-hero-card {
+    min-height: 680px;
+  }
+
+  .home-hero-card .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@property --home-hero-border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.home-hero-border-animation {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  padding: 4px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--home-hero-border-angle),
+    transparent 0deg 280deg,
+    rgba(34, 197, 94, 0) 296deg,
+    rgba(74, 222, 128, 0.65) 308deg,
+    #22c55e 320deg,
+    #a3ff12 335deg,
+    #22c55e 348deg,
+    rgba(16, 185, 129, 0) 360deg
+  );
+  filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.95))
+    drop-shadow(0 0 9px rgba(34, 197, 94, 0.55));
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: home-hero-border-spin 6s linear infinite;
+}
+
+@keyframes home-hero-border-spin {
+  to {
+    --home-hero-border-angle: 360deg;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-hero-image-frame {
+    bottom: calc(0px - clamp(1.5rem, 3vh, 1.75rem));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-border-animation {
+    animation: none;
+  }
+}
+
+.doctors-directory {
+  padding-top: clamp(2.5rem, 6vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 6vh, 4rem) !important;
+}
+
+.doctors-directory .doctors-content {
+  max-width: min(100%, 68.75rem) !important;
+}
+
+.doctors-directory article.doctor-profile-card {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.services-directory {
+  padding-top: clamp(2.5rem, 6vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 6vh, 4rem) !important;
+}
+
+.services-directory .services-content {
+  max-width: min(100%, 73.75rem) !important;
+}
+
+.services-directory article.service-card {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.appointments-page {
+  padding-top: clamp(2.5rem, 6vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 6vh, 4rem) !important;
+}
+
+.appointments-page .appointments-content {
+  max-width: min(100%, 70rem) !important;
+}
+
+.appointments-page article.appointment-card {
+  padding-top: 1.25rem !important;
+  padding-bottom: 1.25rem !important;
+}
+
+.contact-page {
+  padding-top: clamp(2.5rem, 6vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 6vh, 4rem) !important;
+}
+
+.contact-page .contact-content {
+  max-width: min(100%, 72.5rem) !important;
+}
+
+header.doctor-admin-header div.doctor-nav-inner {
+  max-width: min(100%, 74rem) !important;
+}
+
+main.doctor-dashboard {
+  padding-top: clamp(2rem, 4vh, 3rem) !important;
+  padding-bottom: clamp(2rem, 4vh, 3rem) !important;
+}
+
+main.doctor-dashboard div.dashboard-content {
+  max-width: min(100%, 73.75rem) !important;
+}
+
+.doctor-dashboard .dashboard-stat-card {
+  padding-top: 1.25rem !important;
+  padding-bottom: 1.25rem !important;
+}
+
+.doctor-dashboard article.dashboard-appointment-card {
+  padding-top: 1.25rem !important;
+  padding-bottom: 1.25rem !important;
+}
+
+main.doctor-appointments-page {
+  padding-top: clamp(2rem, 4vh, 3rem) !important;
+  padding-bottom: clamp(2rem, 4vh, 3rem) !important;
+}
+
+main.doctor-appointments-page div.doctor-appointments-content {
+  max-width: min(100%, 73.75rem) !important;
+}
+
+main.doctor-appointments-page section.doctor-appointments-toolbar {
+  padding-top: 1rem !important;
+  padding-bottom: 1rem !important;
+}
+
+main.doctor-appointments-page article.doctor-appointment-card {
+  padding-top: 1.25rem !important;
+  padding-bottom: 1.25rem !important;
+}
+
+main.doctor-edit-profile {
+  padding-top: clamp(2rem, 4vh, 3rem) !important;
+  padding-bottom: clamp(2.5rem, 5vh, 3.5rem) !important;
+}
+
+main.doctor-edit-profile div.doctor-edit-content {
+  max-width: min(100%, 73.75rem) !important;
+}
+
+main.doctor-edit-profile div.doctor-edit-slot-item,
+main.doctor-edit-profile div.doctor-edit-avatar,
+main.doctor-edit-profile div.doctor-edit-compact,
+main.doctor-edit-profile .doctor-edit-compact-card {
+  padding-top: 0.625rem !important;
+  padding-bottom: 0.625rem !important;
+}
+
+main.doctor-edit-profile .doctor-edit-no-pad {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+main section.home-doctors-section {
+  padding-top: clamp(2.5rem, 5vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 5vh, 4rem) !important;
+}
+
+main article.home-doctor-card {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+main section.home-testimonial-section {
+  padding-top: clamp(2.5rem, 5vh, 4rem) !important;
+  padding-bottom: clamp(2.5rem, 5vh, 4rem) !important;
+}
+
+.home-testimonial-column {
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+main article.home-testimonial-card {
+  padding-top: 1rem !important;
+  padding-bottom: 1rem !important;
+}

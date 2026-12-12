@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+:root {
+  font-size: 16px;
+  --content-max-width: 96rem;
+  --control-min-height: 2.75rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+body {
+  font-family: Arial, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: var(--control-min-height);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select {
+  min-height: var(--control-min-height);
+}
+
+textarea {
+  min-height: 7rem;
+}
+
+a,
+button {
+  cursor: pointer;
+}
+
+.mx-auto[class*="max-w-"]:is(div, main, nav, form) {
+  width: 100%;
+  max-width: min(100%, var(--content-max-width)) !important;
+}
+
+main > section[class*="max-w-"] {
+  width: 100%;
+  max-width: min(100%, 64rem) !important;
+}
+
+main > form[class*="max-w-"] {
+  max-width: min(100%, 28rem) !important;
+}
+
+.text-\[9px\],
+.text-\[10px\] {
+  font-size: 0.8125rem !important;
+}
+
+.text-\[11px\],
+.text-xs {
+  font-size: 0.875rem !important;
+}
+
+.text-\[12px\] {
+  font-size: 0.9375rem !important;
+}
+
+.text-\[13px\],
+.text-sm {
+  font-size: 1rem !important;
+}
+
+main[class*="py-"] {
+  padding-top: clamp(1rem, 2vh, 1.5rem) !important;
+  padding-bottom: clamp(1rem, 2vh, 1.5rem) !important;
+}
+
+main section[class*="py-"],
+main section[class*="pt-"],
+main section[class*="pb-"] {
+  padding-top: clamp(1.25rem, 2.5vh, 1.75rem) !important;
+  padding-bottom: clamp(1.25rem, 2.5vh, 1.75rem) !important;
+}
+
+main article:not([class*="rounded-full"]),
+main form,
+main section[class*="rounded-"]:not([class*="rounded-full"]),
+main div[class*="rounded-"][class*="bg-white"]:not([class*="rounded-full"]) {
+  padding-top: clamp(1.5rem, 3vh, 1.75rem) !important;
+  padding-bottom: clamp(1.5rem, 3vh, 1.75rem) !important;
+}
+
+main button {
+  min-height: 3rem !important;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+main select {
+  min-height: 3rem !important;
+}
+
+main textarea {
+  min-height: 9rem !important;
+}
+
+/* Scoped overrides for the 8 redesigned admin pages */
+main.admin-page-shell {
+  padding-top: clamp(1.75rem, 3.5vh, 2.5rem) !important;
+  padding-bottom: clamp(2.5rem, 5vh, 3.5rem) !important;
+}
+
+main.admin-page-shell .admin-container {
+  max-width: min(100%, 75rem) !important;
+}
+
+main.admin-page-shell .admin-form-container {
+  max-width: min(100%, 60rem) !important;
+}
+
+main.admin-page-shell form.admin-form-card {
+  max-width: min(100%, 60rem) !important;
+}
+
+main.admin-page-shell .admin-compact-card {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}
+
+main.admin-page-shell .admin-no-pad {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+main.admin-page-shell button.admin-icon-btn {
+  min-height: 2.25rem !important;
+}
+
+main.admin-page-shell button.admin-chip-btn {
+  min-height: 2rem !important;
+}
+
+main.admin-page-shell input.admin-compact-input,
+main.admin-page-shell select.admin-compact-select {
+  min-height: 2.5rem !important;
+}

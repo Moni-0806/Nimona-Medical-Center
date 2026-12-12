@@ -1,0 +1,26 @@
+{
+  "name": "nimona-medical-center-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "check": "node --check server.js && node --check config/loadEnv.js && node --check config/db.js && node --check config/cloudinary.js && node --check config/stripe.js && node --check middleware/auth.js && node --check middleware/adminAuth.js && node --check middleware/upload.js && node --check controllers/helpers.js && node --check controllers/adminAuthController.js && node --check controllers/doctorController.js && node --check controllers/serviceController.js && node --check controllers/appointmentController.js && node --check controllers/serviceAppointmentController.js && node --check controllers/stripeController.js && node --check routes/adminAuthRoutes.js && node --check routes/doctorRoutes.js && node --check routes/serviceRoutes.js && node --check routes/appointmentRoutes.js && node --check routes/serviceAppointmentRoutes.js && node --check models/Doctor.js && node --check models/Service.js && node --check models/Appointment.js && node --check models/serviceAppointment.js",
+    "test": "npm run check && node --test tests/adminAuth.test.js tests/doctorUpdate.test.js"
+  },
+  "dependencies": {
+    "@clerk/express": "^1.7.20",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "mongoose": "^8.20.1",
+    "multer": "^2.0.2",
+    "stripe": "^20.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

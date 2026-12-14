@@ -23,9 +23,9 @@ function AppointmentCard({ item, service = false, t, lang }) {
   const title = service
     ? getLocalizedField(item, "serviceName", lang, t) || getLocalizedField(item.serviceId, "name", lang, t) || t("services.medicalService")
     : getLocalizedField(item, "doctorName", lang, t) ||
-      getLocalizedField(item.doctorId, "name", lang, t) ||
-      item.doctor ||
-      t("appointments.doctorAppointment");
+    getLocalizedField(item.doctorId, "name", lang, t) ||
+    item.doctor ||
+    t("appointments.doctorAppointment");
   const date = item.date || t("appointments.datePending");
   const time = item.time || t("appointments.timePending");
   const rawPayment = String(item.payment?.method || item.paymentMethod || "Cash").toLowerCase();

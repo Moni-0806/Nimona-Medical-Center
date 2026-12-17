@@ -7,6 +7,7 @@ import {
   verifyChapaSignature,
   verifyTransaction,
 } from "../config/chapa.js";
+import { notifyMany } from "./notificationController.js";
 
 function getTxRefFromRecord(record) {
   return String(record?.payment?.txRef || "").trim();
@@ -88,6 +89,47 @@ export async function confirmChapaRecordPayment(
     };
   }
 
+  const label = isService
+    ? updated.serviceName || "service"
+    : updated.doctorName || "doctor";
+  const amountPaid = updated.payment?.amount ?? updated.fees ?? 0;
+  await notifyMany([
+    updated.createdBy
+      ? {
+          recipientRole: "patient",
+          recipientId: String(updated.createdBy),
+          type: "success",
+          category: "payment",
+          title: "Online Payment Confirmed",
+          message: `ETB ${amountPaid} payment for ${label} (${updated.date}) was verified via Chapa. Your booking is confirmed.`,
+          link: "/appointments",
+          meta: { bookingId: String(updated._id), txRef: targetTxRef },
+        }
+      : null,
+    !isService && updated.doctorId
+      ? {
+          recipientRole: "doctor",
+          recipientId: String(updated.doctorId),
+          type: "success",
+          category: "payment",
+          title: "Appointment Paid & Confirmed",
+          message: `${updated.patientName || "Patient"} completed ETB ${amountPaid} payment for ${updated.date} at ${updated.time}.`,
+          link: `/doctor-admin/${String(updated.doctorId)}/appointments`,
+          meta: { appointmentId: String(updated._id), txRef: targetTxRef },
+        }
+      : null,
+    {
+      recipientRole: "admin",
+      recipientId: "admin",
+      type: "success",
+      category: "payment",
+      title: "Online Payment Received",
+      message: `${updated.patientName || "Patient"} completed ETB ${amountPaid} Chapa payment for ${label}.`,
+      link: isService ? "/service-appointments" : "/appointments",
+      meta: { bookingId: String(updated._id), txRef: targetTxRef },
+    },
+  ]);
+
   return { ok: true, appointment: updated, alreadyPaid: false };
 }
 
@@ -129,7 +171,33 @@ export async function expirePendingSlotBookings(
       { $set: { status: "Canceled", "payment.status": "Canceled" } },
       { new: true },
     );
-    if (updated) canceledCount += 1;
+    if (updated) {
+      canceledCount += 1;
+      await notifyMany([
+        record.createdBy
+          ? {
+              recipientRole: "patient",
+              recipientId: String(record.createdBy),
+              type: "warning",
+              category: "payment",
+              title: "Unpaid Online Booking Expired",
+              message: `Your unpaid online reservation for ${record.date} expired and the slot has been released.`,
+              link: "/appointments",
+              meta: { bookingId: String(record._id) },
+            }
+          : null,
+        {
+          recipientRole: "admin",
+          recipientId: "admin",
+          type: "info",
+          category: "payment",
+          title: "Expired Unpaid Slot Released",
+          message: `Pending online booking for ${record.patientName || "patient"} (${record.date}) expired and was released.`,
+          link: isService ? "/service-appointments" : "/appointments",
+          meta: { bookingId: String(record._id) },
+        },
+      ]);
+    }
   }
   return canceledCount;
 }

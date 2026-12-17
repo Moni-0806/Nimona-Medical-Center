@@ -19,6 +19,7 @@ import ListServicePage from "./components/ListServicePage/ListServicePage";
 import ServiceAppointmentsPage from "./components/ServiceAppointmentsPage/ServiceAppointmentsPage";
 import ServiceDashboard from "./components/ServiceDashboard/ServiceDashboard";
 import { ADMIN_TOKEN_KEY } from "./config";
+import { NotificationProvider } from "./notifications/NotificationSystem";
 
 function hasActiveAdminToken() {
   const token = localStorage.getItem(ADMIN_TOKEN_KEY);
@@ -60,7 +61,8 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
+      <NotificationProvider>
+        <Routes>
         <Route
           path="/"
           element={
@@ -118,7 +120,8 @@ export default function App() {
             />
           }
         />
-      </Routes>
+        </Routes>
+      </NotificationProvider>
     </BrowserRouter>
   );
 }

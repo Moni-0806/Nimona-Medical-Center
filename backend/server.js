@@ -9,6 +9,7 @@ import serviceRoutes from "./routes/serviceRoutes.js";
 import appointmentRoutes from "./routes/appointmentRoutes.js";
 import serviceAppointmentRoutes from "./routes/serviceAppointmentRoutes.js";
 import adminAuthRoutes from "./routes/adminAuthRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 import { stripeWebhook } from "./controllers/stripeController.js";
 import {
   chapaCallback,
@@ -35,6 +36,7 @@ app.use(
       "Stripe-Signature",
       "x-chapa-signature",
       "chapa-signature",
+      "x-notify-role",
     ],
     maxAge: 86400,
   }),
@@ -96,6 +98,7 @@ app.use("/api/services", serviceRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/service-appointments", serviceAppointmentRoutes);
 app.use("/api/admin/auth", adminAuthRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

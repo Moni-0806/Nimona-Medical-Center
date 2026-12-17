@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { LayoutDashboard, CalendarDays, Pencil, LogOut, Menu, X } from "lucide-react";
 import logoImage from "../../assets/logo.png";
 import { useI18n, LanguageSelector } from "../../i18n.jsx";
+import { DoctorNotificationBell } from "../../notifications/NotificationSystem.jsx";
 
 const STORAGE_KEY = "doctorToken_v1";
 
@@ -73,8 +74,12 @@ export default function DoctorNavbar() {
             </button>
           </nav>
 
-          <div className="hidden md:block">
+          <div className="hidden items-center gap-2 md:flex">
+            <DoctorNotificationBell />
             <LanguageSelector />
+          </div>
+          <div className="md:hidden">
+            <DoctorNotificationBell />
           </div>
           <button
             type="button"

@@ -20,6 +20,7 @@ import {
   confirmChapaRecordPayment,
   expirePendingSlotBookings,
 } from "./paymentController.js";
+import { notifyMany } from "./notificationController.js";
 import { escapeRegex, isValidId, pagination } from "./helpers.js";
 
 const isDate = (date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || ""));
@@ -160,6 +161,28 @@ export async function createServiceAppointment(req, res, next) {
     }
 
     if (isFree || method === "Cash") {
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: req.clerkUserId,
+          type: "success",
+          category: "service",
+          title: "Service Appointment Booked",
+          message: `Your ${isFree ? "complimentary" : "Cash"} booking for ${service.name} is scheduled on ${body.date} at ${time.hour}:${String(time.minute).padStart(2, "0")} ${time.ampm}.`,
+          link: "/appointments",
+          meta: { serviceAppointmentId: String(appointment._id || appointmentId) },
+        },
+        {
+          recipientRole: "admin",
+          recipientId: "admin",
+          type: "info",
+          category: "service",
+          title: "New Service Booking",
+          message: `${String(body.patientName).trim()} booked ${service.name} on ${body.date} at ${time.hour}:${String(time.minute).padStart(2, "0")} ${time.ampm}.`,
+          link: "/service-appointments",
+          meta: { serviceAppointmentId: String(appointment._id || appointmentId) },
+        },
+      ]);
       return res.status(201).json({
         success: true,
         appointment,
@@ -193,6 +216,28 @@ export async function createServiceAppointment(req, res, next) {
       const checkoutUrl = session.data.checkout_url;
       if (appointment.payment) appointment.payment.checkoutUrl = checkoutUrl;
       if (typeof appointment.save === "function") await appointment.save();
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: req.clerkUserId,
+          type: "info",
+          category: "payment",
+          title: "Complete Online Service Payment",
+          message: `Slot held for ${service.name} on ${body.date}. Complete your ETB ${fee} Chapa payment to confirm.`,
+          link: "/appointments",
+          meta: { serviceAppointmentId: String(appointment._id || appointmentId), txRef },
+        },
+        {
+          recipientRole: "admin",
+          recipientId: "admin",
+          type: "info",
+          category: "service",
+          title: "Pending Online Service Booking",
+          message: `${String(body.patientName).trim()} initiated an online booking for ${service.name} on ${body.date}.`,
+          link: "/service-appointments",
+          meta: { serviceAppointmentId: String(appointment._id || appointmentId), txRef },
+        },
+      ]);
       return res.status(201).json({
         success: true,
         appointment,
@@ -309,6 +354,26 @@ export async function updateServiceAppointment(req, res, next) {
       if (body.status === undefined) appointment.status = "Rescheduled";
     }
     await appointment.save();
+    if (appointment.createdBy) {
+      const statusType =
+        appointment.status === "Canceled"
+          ? "warning"
+          : appointment.status === "Rescheduled"
+            ? "info"
+            : "success";
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: String(appointment.createdBy),
+          type: statusType,
+          category: "service",
+          title: `Service Booking ${appointment.status}`,
+          message: `Your ${appointment.serviceName} booking on ${appointment.date} is now ${appointment.status}.`,
+          link: "/appointments",
+          meta: { serviceAppointmentId: String(appointment._id) },
+        },
+      ]);
+    }
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -339,6 +404,20 @@ export async function cancelServiceAppointment(req, res, next) {
       return res.status(400).json({ success: false, message: errMessage });
     }
     await appointment.save();
+    if (appointment.createdBy) {
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: String(appointment.createdBy),
+          type: "warning",
+          category: "service",
+          title: "Service Booking Canceled",
+          message: `Your ${appointment.serviceName} booking on ${appointment.date} was canceled by clinic administration.`,
+          link: "/appointments",
+          meta: { serviceAppointmentId: String(appointment._id) },
+        },
+      ]);
+    }
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -362,6 +441,28 @@ export async function cancelMyServiceAppointment(req, res, next) {
       return res.status(400).json({ success: false, message: errMessage });
     }
     await appointment.save();
+    await notifyMany([
+      {
+        recipientRole: "patient",
+        recipientId: String(req.clerkUserId),
+        type: "warning",
+        category: "service",
+        title: "Service Booking Canceled",
+        message: `You canceled your ${appointment.serviceName} booking on ${appointment.date}.`,
+        link: "/appointments",
+        meta: { serviceAppointmentId: String(appointment._id) },
+      },
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "warning",
+        category: "service",
+        title: "Patient Canceled Service Booking",
+        message: `${appointment.patientName || "Patient"} canceled ${appointment.serviceName} on ${appointment.date}.`,
+        link: "/service-appointments",
+        meta: { serviceAppointmentId: String(appointment._id) },
+      },
+    ]);
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -465,6 +566,30 @@ export async function rescheduleMyServiceAppointment(req, res, next) {
       }
       throw saveError;
     }
+
+    const formattedTime = `${time.hour}:${String(time.minute).padStart(2, "0")} ${time.ampm}`;
+    await notifyMany([
+      {
+        recipientRole: "patient",
+        recipientId: String(req.clerkUserId),
+        type: "info",
+        category: "service",
+        title: "Service Booking Rescheduled",
+        message: `Your ${appointment.serviceName} booking has been moved to ${date} at ${formattedTime}.`,
+        link: "/appointments",
+        meta: { serviceAppointmentId: String(appointment._id) },
+      },
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "info",
+        category: "service",
+        title: "Service Booking Rescheduled",
+        message: `${appointment.patientName || "Patient"} rescheduled ${appointment.serviceName} to ${date} at ${formattedTime}.`,
+        link: "/service-appointments",
+        meta: { serviceAppointmentId: String(appointment._id) },
+      },
+    ]);
 
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {

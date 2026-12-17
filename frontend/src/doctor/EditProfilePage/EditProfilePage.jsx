@@ -33,6 +33,7 @@ import DoctorNavbar from "../Navbar/Navbar";
 import { API_BASE as CONFIGURED_API_BASE } from "../../config/api";
 import { getLocalizedField } from "../../i18nUtils.js";
 import { useI18n } from "../../i18n.jsx";
+import { useNotifications } from "../../notifications/notificationContext";
 
 const STORAGE_KEY = "doctorToken_v1";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -141,6 +142,7 @@ function serializeProfileSnapshot(d) {
 
 export default function EditProfilePage({ apiBase }) {
   const { t, lang } = useI18n();
+  const { notify } = useNotifications();
   const { doctorId: id } = useParams();
   const API_BASE = `${apiBase || CONFIGURED_API_BASE}/api/doctors`;
   const fileInputRef = useRef(null);
@@ -161,20 +163,21 @@ export default function EditProfilePage({ apiBase }) {
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [bannerStatus, setBannerStatus] = useState(null);
-  const [toasts, setToasts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasToken, setHasToken] = useState(() =>
     Boolean(localStorage.getItem(STORAGE_KEY)),
   );
 
-  const addToast = useCallback((text, type = "success") => {
-    const idt = Date.now() + Math.random();
-    setToasts((prev) => [{ id: idt, text, type }, ...prev.slice(0, 2)]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== idt));
-    }, 3500);
-  }, []);
+  const addToast = useCallback(
+    (text, type = "success") => {
+      notify({
+        type: type === "error" ? "error" : type === "warning" ? "warning" : type === "info" ? "info" : "success",
+        message: text,
+      });
+    },
+    [notify],
+  );
 
   useEffect(() => {
     const syncAuth = () =>
@@ -595,35 +598,6 @@ export default function EditProfilePage({ apiBase }) {
   return (
     <div className="min-h-screen bg-[linear-gradient(135deg,#edf8f4_0%,#f8fcfa_54%,#edf4fb_100%)]">
       <DoctorNavbar />
-
-      {/* Floating Toasts */}
-      <div
-        aria-live="polite"
-        className="fixed right-3 top-20 z-50 flex w-full max-w-xs flex-col gap-2.5 sm:right-5 sm:max-w-sm"
-      >
-        {toasts.map((toastItem) => (
-          <div
-            key={toastItem.id}
-            role={toastItem.type === "error" ? "alert" : "status"}
-            className={`flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg backdrop-blur transition-all ${
-              toastItem.type === "error"
-                ? "border-rose-200 bg-rose-50/95 text-rose-900"
-                : toastItem.type === "info"
-                  ? "border-sky-200 bg-sky-50/95 text-sky-900"
-                  : "border-emerald-200 bg-emerald-50/95 text-emerald-900"
-            }`}
-          >
-            {toastItem.type === "error" ? (
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-            ) : (
-              <Check className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-            )}
-            <span className="text-sm font-semibold leading-snug">
-              {toastItem.text}
-            </span>
-          </div>
-        ))}
-      </div>
 
       <main className="doctor-edit-profile px-4 py-8 sm:px-6 sm:py-10">
         <div className="doctor-edit-content mx-auto max-w-[1180px]">

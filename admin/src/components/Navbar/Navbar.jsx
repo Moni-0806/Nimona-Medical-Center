@@ -15,6 +15,7 @@ import {
 import { navbarStyles as ns } from "../../assets/dummyStyles";
 import { ADMIN_TOKEN_KEY } from "../../config";
 import { LanguageSelector, useI18n } from "../../i18n";
+import { AdminNotificationBell } from "../../notifications/NotificationSystem";
 
 const links = [
   { to: "/dashboard", label: "Dashboard", icon: Home },
@@ -85,6 +86,7 @@ export default function Navbar({ authenticated = false }) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
+            <AdminNotificationBell authenticated={authenticated} />
             <LanguageSelector />
             {authenticated ? (
               <button

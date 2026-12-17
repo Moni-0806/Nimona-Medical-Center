@@ -16,6 +16,7 @@ import DoctorNavbar from "../Navbar/Navbar";
 import { API_BASE as CONFIGURED_API_BASE } from "../../config/api";
 import { getLocalizedField } from "../../i18nUtils.js";
 import { useI18n } from "../../i18n.jsx";
+import { useNotifications } from "../../notifications/notificationContext";
 
 const API_BASE = CONFIGURED_API_BASE;
 
@@ -121,6 +122,7 @@ function parseDateTime(date, time) {
 
 export default function DashboardPage({ apiBase }) {
   const { t, lang } = useI18n();
+  const notify = useNotifications();
   const params = useParams();
   const doctorId = params.doctorId || params.id;
   const API = apiBase || API_BASE;
@@ -213,11 +215,13 @@ export default function DashboardPage({ apiBase }) {
           return normalizeAppointment(mergedRaw, t, lang) || { ...p, status: backendToFrontendStatus(updated.status || backendStatus), raw: mergedRaw };
         })
       );
-    } catch {
+      notify.success(`Appointment marked as ${backendStatus}.`, "Appointment Updated");
+    } catch (err) {
       setAppointments((prev) =>
         prev.map((p) => (p.id === id ? { ...p, status: appt.status } : p))
       );
       setError("common.requestFailed");
+      notify.error(err?.message || t("common.requestFailed"));
     }
   }
 
@@ -252,8 +256,10 @@ export default function DashboardPage({ apiBase }) {
           return normalizeAppointment(mergedRaw, t, lang) || { ...p, date: newDate, time: newTime24, status: "rescheduled", raw: mergedRaw };
         })
       );
-    } catch {
+      notify.info(`Appointment moved to ${newDate} at ${time12}.`, "Appointment Rescheduled");
+    } catch (err) {
       setError("common.requestFailed");
+      notify.error(err?.message || t("common.requestFailed"));
       await fetchAppointments();
     }
   }

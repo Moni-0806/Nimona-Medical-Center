@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function parseTime(value) {
   const match = String(value || "").match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
@@ -76,21 +77,19 @@ function statusStyles(status) {
 
 export default function ServiceAppointmentsPage() {
   const { t, lang } = useI18n();
+  const { notify: pushToast } = useNotifications();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [editing, setEditing] = useState(null);
-  const [toasts, setToasts] = useState([]);
 
-  function notify(message) {
-    const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, message }]);
-    window.setTimeout(
-      () => setToasts((current) => current.filter((toast) => toast.id !== id)),
-      3000,
-    );
+  function notify(message, type = "info") {
+    pushToast({
+      type,
+      message: t(message),
+    });
   }
 
   const fetchAppointments = useCallback(async () => {
@@ -486,22 +485,6 @@ export default function ServiceAppointmentsPage() {
             </p>
           )}
         </div>
-
-        {toasts.length > 0 && (
-          <div
-            className="fixed bottom-4 right-4 z-50 space-y-2"
-            aria-live="polite"
-          >
-            {toasts.map((toast) => (
-              <p
-                key={toast.id}
-                className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
-              >
-                {t(toast.message)}
-              </p>
-            ))}
-          </div>
-        )}
       </div>
     </main>
   );

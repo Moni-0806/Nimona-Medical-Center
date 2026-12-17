@@ -9,11 +9,11 @@ import {
 } from "lucide-react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/react";
-import toast, { Toaster } from "react-hot-toast";
 import { serviceDetailStyles, iconSize } from "../../assets/dummyStyles";
 import { API_BASE } from "../../config/api";
 import { useI18n } from "../../i18n.jsx";
 import { getLocalizedField } from "../../i18nUtils.js";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function normalizeToDateString(d) {
   const dt = new Date(d);
@@ -102,6 +102,7 @@ export default function ServiceDetail() {
   const dateLocale = lang === "am" ? "am-ET" : lang === "om" ? "om-ET" : "en-ET";
   const { id } = useParams();
   const navigate = useNavigate();
+  const notify = useNotifications();
 
   const { isSignedIn, getToken } = useAuth();
 
@@ -249,7 +250,7 @@ export default function ServiceDetail() {
     }
 
     if (!isSignedIn) {
-      toast.error(t("serviceDetail.signIn"));
+      notify.warning(t("serviceDetail.signIn"));
       return;
     }
 
@@ -303,9 +304,7 @@ export default function ServiceDetail() {
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       } else {
-        toast.error(
-          t("serviceDetail.authError"),
-        );
+        notify.error(t("serviceDetail.authError"));
         setSubmitting(false);
         return;
       }
@@ -325,7 +324,9 @@ export default function ServiceDetail() {
       }
 
       if (!res.ok) {
-        setSubmitError(json?.message || "common.requestFailed");
+        const errMessage = json?.message || "common.requestFailed";
+        setSubmitError(errMessage);
+        notify.error(t(errMessage));
         setSubmitting(false);
         return;
       }
@@ -337,9 +338,7 @@ export default function ServiceDetail() {
         return;
       }
 
-      toast.success(
-        t("serviceDetail.bookingSuccess"),
-      );
+      notify.success(t("serviceDetail.bookingSuccess"));
       setTimeout(() => {
         navigate("/appointments?payment_status=Paid", { replace: true });
       }, 700);
@@ -394,7 +393,6 @@ export default function ServiceDetail() {
 
   return (
     <div className={serviceDetailStyles.pageContainer}>
-      <Toaster />
       <div className={serviceDetailStyles.navBar}>
         <div className={serviceDetailStyles.navContainer}>
           <Link to="/services" className={serviceDetailStyles.backButton}>

@@ -41,7 +41,7 @@ export function createDoctorToken(doctorId) {
   return `${content}.${sign(content)}`;
 }
 
-function verifyDoctorToken(token) {
+export function verifyDoctorToken(token) {
   const parts = String(token || "").split(".");
   if (parts.length !== 3) return null;
   const content = `${parts[0]}.${parts[1]}`;

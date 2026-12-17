@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Calendar,
-  CheckCircle,
   Eye,
   EyeOff,
   ImagePlus,
@@ -10,10 +9,10 @@ import {
   Trash2,
   UserPlus,
   X,
-  XCircle,
 } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function timeStringToMinutes(t) {
   if (!t) return 0;
@@ -38,6 +37,7 @@ function formatDateISO(iso, locale) {
 
 export default function AddPage() {
   const { t, lang } = useI18n();
+  const { notify } = useNotifications();
   const locale = lang === "am" ? "am-ET-u-ca-gregory" : lang === "om" ? "om-ET-u-ca-gregory" : "en-GB";
   const [doctorList, setDoctorList] = useState([]);
   const fileInputRef = useRef(null);
@@ -66,11 +66,6 @@ export default function AddPage() {
   const [slotMinute, setSlotMinute] = useState("00");
   const [slotAmpm, setSlotAmpm] = useState("AM");
 
-  const [toast, setToast] = useState({
-    show: false,
-    type: "success",
-    message: "",
-  });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -81,13 +76,11 @@ export default function AddPage() {
     return local.toISOString().split("T")[0];
   });
 
-  useEffect(() => {
-    if (!toast.show) return;
-    const t = setTimeout(() => setToast((s) => ({ ...s, show: false })), 3000);
-    return () => clearTimeout(t);
-  }, [toast.show]);
-
-  const showToast = (type, message) => setToast({ show: true, type, message });
+  const showToast = (type, message) =>
+    notify({
+      type: type === "error" ? "error" : "success",
+      message: t(message),
+    });
 
   function handleImage(e) {
     const file = e.target.files && e.target.files[0];
@@ -634,24 +627,6 @@ export default function AddPage() {
           </div>
         </form>
       </div>
-
-      {/* TOAST */}
-      {toast.show && (
-        <div
-          className={`fixed right-4 top-20 z-50 flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-sm font-semibold shadow-lg backdrop-blur ${
-            toast.type === "success"
-              ? "border-emerald-200 bg-emerald-50/95 text-emerald-800"
-              : "border-rose-200 bg-rose-50/95 text-rose-800"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle size={20} className="shrink-0" />
-          ) : (
-            <XCircle size={20} className="shrink-0" />
-          )}
-          <span>{t(toast.message)}</span>
-        </div>
-      )}
     </main>
   );
 }

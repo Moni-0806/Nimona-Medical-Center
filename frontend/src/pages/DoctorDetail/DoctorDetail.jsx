@@ -15,15 +15,12 @@ import {
   Users,
   Phone,
 } from "lucide-react";
-import { toast, ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-
-// Clerk client hooks
 import { useAuth, useUser } from "@clerk/react";
 import { doctorDetailStyles } from "../../assets/dummyStyles";
 import { API_BASE } from "../../config/api";
 import { getLocalizedField } from "../../i18nUtils.js";
 import { useI18n } from "../../i18n.jsx";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function getScheduleDates(schedule) {
   if (!schedule) return [];
@@ -119,6 +116,7 @@ export default function DoctorDetail() {
   const { getToken, isLoaded: authLoaded } = useAuth();
   const { isSignedIn, user, isLoaded: userLoaded } = useUser();
   const navigate = useNavigate();
+  const notify = useNotifications();
 
   useEffect(() => {
     setIsVisible(true);
@@ -220,44 +218,29 @@ export default function DoctorDetail() {
       !formData.mobile ||
       !formData.gender
     ) {
-      toast.error(t("booking.fillDetails"), {
-        position: "top-center",
-        autoClose: 2000,
-      });
+      notify.error(t("booking.fillDetails"));
       return;
     }
 
     // Mobile must be a valid Ethiopian number (+251 9XXXXXXXX)
     const mobileDigits = normalizeEthiopianMobile(formData.mobile);
     if (!/^[79]\d{8}$/.test(mobileDigits)) {
-      toast.error(t("booking.mobileError"), {
-        position: "top-center",
-        autoClose: 2500,
-      });
+      notify.error(t("booking.mobileError"));
       return;
     }
 
     if (!selectedDate || !selectedSlot) {
-      toast.error(t("booking.selectDate"), {
-        position: "top-center",
-        autoClose: 2000,
-      });
+      notify.error(t("booking.selectDate"));
       return;
     }
 
     if (!authLoaded || !userLoaded) {
-      toast.error(t("booking.authWait"), {
-        position: "top-center",
-        autoClose: 2000,
-      });
+      notify.warning(t("booking.authWait"));
       return;
     }
 
     if (!isSignedIn) {
-      toast.error(t("booking.mustSignIn"), {
-        position: "top-center",
-        autoClose: 2200,
-      });
+      notify.warning(t("booking.mustSignIn"));
       return;
     }
 
@@ -315,7 +298,7 @@ export default function DoctorDetail() {
       const body = await res.json().catch(() => null);
       if (!res.ok) {
         const message = body?.message || t("common.requestFailed");
-        toast.error(message, { position: "top-center" });
+        notify.error(message);
         setIsSubmitting(false);
         return;
       }
@@ -327,10 +310,7 @@ export default function DoctorDetail() {
       }
 
       // Booking created (Cash or free)
-      toast.success(t("booking.success"), {
-        position: "top-center",
-        autoClose: 1500,
-      });
+      notify.success(t("booking.success"));
 
       // navigate to appointments list
       setTimeout(() => {
@@ -338,10 +318,7 @@ export default function DoctorDetail() {
       }, 700);
     } catch (err) {
       console.error("Booking error:", err);
-      toast.error(
-        t("common.requestFailed"),
-        { position: "top-center" },
-      );
+      notify.error(t("common.requestFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -384,7 +361,6 @@ export default function DoctorDetail() {
 
   return (
     <div className={doctorDetailStyles.pageContainer}>
-      <ToastContainer />
       {/* Header */}
       <div className={doctorDetailStyles.headerContainer}>
         <div className={doctorDetailStyles.headerContent}>

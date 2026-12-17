@@ -19,6 +19,7 @@ import { useAuth } from "@clerk/react";
 import { API_BASE } from "../../config/api";
 import { getLocalizedField } from "../../i18nUtils.js";
 import { useI18n } from "../../i18n.jsx";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function getList(payload) {
   const list =
@@ -74,11 +75,11 @@ function RescheduleModal({
   const itemId = item._id || item.id;
   const title = service
     ? getLocalizedField(item, "serviceName", lang, t) ||
-      getLocalizedField(item.serviceId, "name", lang, t) ||
-      t("services.medicalService")
+    getLocalizedField(item.serviceId, "name", lang, t) ||
+    t("services.medicalService")
     : getLocalizedField(item, "doctorName", lang, t) ||
-      getLocalizedField(item.doctorId, "name", lang, t) ||
-      t("appointments.doctorAppointment");
+    getLocalizedField(item.doctorId, "name", lang, t) ||
+    t("appointments.doctorAppointment");
 
   const [date, setDate] = useState(item.date || getTodayISO());
   const [time, setTime] = useState(formatItemTime(item));
@@ -211,11 +212,10 @@ function RescheduleModal({
                         setTime(nextSlots[0]);
                       }
                     }}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                      date === d
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${date === d
                         ? "border-emerald-600 bg-emerald-600 text-white"
                         : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                    }`}
+                      }`}
                   >
                     {d}
                   </button>
@@ -252,11 +252,10 @@ function RescheduleModal({
                     key={slot}
                     type="button"
                     onClick={() => setTime(slot)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                      time === slot
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${time === slot
                         ? "border-emerald-600 bg-emerald-600 text-white"
                         : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                    }`}
+                      }`}
                   >
                     {slot}
                   </button>
@@ -324,12 +323,12 @@ function AppointmentCard({
   const itemId = item._id || item.id;
   const title = service
     ? getLocalizedField(item, "serviceName", lang, t) ||
-      getLocalizedField(item.serviceId, "name", lang, t) ||
-      t("services.medicalService")
+    getLocalizedField(item.serviceId, "name", lang, t) ||
+    t("services.medicalService")
     : getLocalizedField(item, "doctorName", lang, t) ||
-      getLocalizedField(item.doctorId, "name", lang, t) ||
-      item.doctor ||
-      t("appointments.doctorAppointment");
+    getLocalizedField(item.doctorId, "name", lang, t) ||
+    item.doctor ||
+    t("appointments.doctorAppointment");
   const date = item.date || t("appointments.datePending");
   const time = formatItemTime(item) || t("appointments.timePending");
   const rawPayment = String(item.payment?.method || item.paymentMethod || "Cash").toLowerCase();
@@ -510,6 +509,7 @@ function AppointmentCard({
 
 export default function AppointmentPage() {
   const { t, lang } = useI18n();
+  const notify = useNotifications();
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -677,12 +677,15 @@ export default function AppointmentPage() {
         tone: "success",
         message: t("appointments.paymentConfirmed"),
       });
+      notify.success(t("appointments.paymentConfirmed"));
       await loadAppointments();
     } catch (verifyErr) {
+      const msg = verifyErr.message || t("appointments.paymentPending");
       setPaymentNotice({
         tone: "warning",
-        message: verifyErr.message || t("appointments.paymentPending"),
+        message: msg,
       });
+      notify.warning(msg);
     } finally {
       setVerifyingId("");
     }
@@ -706,16 +709,20 @@ export default function AppointmentPage() {
         throw new Error(payload?.message || t("common.requestFailed"));
       }
       setConfirmCancelId("");
+      const cancelMsg = t("appointments.cancelSuccess", "Appointment canceled successfully.");
       setPaymentNotice({
         tone: "success",
-        message: t("appointments.cancelSuccess", "Appointment canceled successfully."),
+        message: cancelMsg,
       });
+      notify.warning(cancelMsg, "Appointment Canceled");
       await loadAppointments();
     } catch (cancelErr) {
+      const errMsg = cancelErr.message || t("common.requestFailed");
       setPaymentNotice({
         tone: "warning",
-        message: cancelErr.message || t("common.requestFailed"),
+        message: errMsg,
       });
+      notify.error(errMsg);
     } finally {
       setCancelingId("");
     }
@@ -737,13 +744,12 @@ export default function AppointmentPage() {
         {paymentNotice && (
           <div
             role="status"
-            className={`mb-5 flex items-center gap-3 rounded-2xl border px-5 py-4 text-sm font-medium shadow-sm ${
-              paymentNotice.tone === "success"
+            className={`mb-5 flex items-center gap-3 rounded-2xl border px-5 py-4 text-sm font-medium shadow-sm ${paymentNotice.tone === "success"
                 ? "border-emerald-200 bg-emerald-50/95 text-emerald-800"
                 : paymentNotice.tone === "warning"
                   ? "border-amber-200 bg-amber-50/95 text-amber-800"
                   : "border-sky-200 bg-sky-50/95 text-sky-800"
-            }`}
+              }`}
           >
             {paymentNotice.tone === "success" ? (
               <CheckCircle2 size={18} className="shrink-0" />
@@ -844,10 +850,12 @@ export default function AppointmentPage() {
           lang={lang}
           onSuccess={async () => {
             setRescheduleTarget(null);
+            const msg = t("appointments.rescheduleSuccess", "Appointment rescheduled successfully.");
             setPaymentNotice({
               tone: "success",
-              message: t("appointments.rescheduleSuccess", "Appointment rescheduled successfully."),
+              message: msg,
             });
+            notify.info(msg, "Appointment Rescheduled");
             await loadAppointments();
           }}
         />

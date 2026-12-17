@@ -12,6 +12,7 @@ import {
   safelyDeleteImage,
   uploadImageFile,
 } from "./helpers.js";
+import { notifyMany } from "./notificationController.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -135,6 +136,28 @@ export async function createDoctor(req, res, next) {
       rating,
     });
     const data = publicDoctor(doctor);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "success",
+        category: "profile",
+        title: "Doctor Profile Created",
+        message: `${doctor.name} (${doctor.specialization || "Specialist"}) was added to the medical staff.`,
+        link: "/doctors",
+        meta: { doctorId: String(doctor._id) },
+      },
+      {
+        recipientRole: "doctor",
+        recipientId: String(doctor._id),
+        type: "info",
+        category: "profile",
+        title: "Welcome to Nimona Medical Center",
+        message: "Your doctor portal account is ready. Review your schedule and availability.",
+        link: `/doctor-admin/${String(doctor._id)}`,
+        meta: { doctorId: String(doctor._id) },
+      },
+    ]);
     return res.status(201).json({ success: true, data, doctor: data });
   } catch (error) {
     if (error.code === 11000) {
@@ -432,6 +455,35 @@ export async function updateDoctor(req, res, next) {
     if (isDoctorSelfUpdate && (emailChanged || passwordChanging)) {
       responsePayload.token = createDoctorToken(doctor._id);
     }
+    const credentialChange = emailChanged || passwordChanging;
+    await notifyMany([
+      {
+        recipientRole: "doctor",
+        recipientId: String(doctor._id),
+        type: credentialChange ? "warning" : "success",
+        category: "profile",
+        title: credentialChange ? "Security Update: Credentials Changed" : "Profile Updated",
+        message: credentialChange
+          ? "Your doctor portal email or password was updated."
+          : isDoctorSelfUpdate
+            ? "Your doctor profile and availability were saved."
+            : "An administrator updated your doctor profile.",
+        link: `/doctor-admin/${String(doctor._id)}/edit`,
+        meta: { doctorId: String(doctor._id) },
+      },
+      isDoctorSelfUpdate
+        ? {
+            recipientRole: "admin",
+            recipientId: "admin",
+            type: "info",
+            category: "profile",
+            title: "Doctor Profile Updated",
+            message: `${doctor.name} updated their profile${credentialChange ? " and security credentials" : ""}.`,
+            link: "/doctors",
+            meta: { doctorId: String(doctor._id) },
+          }
+        : null,
+    ]);
     return res.json(responsePayload);
   } catch (error) {
     removeUploadedFile(req.file);
@@ -450,6 +502,18 @@ export async function deleteDoctor(req, res, next) {
     const doctor = await Doctor.findByIdAndDelete(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: "Doctor not found" });
     await safelyDeleteImage(doctor.imagePublicId);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "warning",
+        category: "profile",
+        title: "Doctor Removed",
+        message: `${doctor.name} was removed from the doctor directory.`,
+        link: "/doctors",
+        meta: { doctorId: String(doctor._id) },
+      },
+    ]);
     return res.json({ success: true, message: "Doctor deleted" });
   } catch (error) {
     return next(error);

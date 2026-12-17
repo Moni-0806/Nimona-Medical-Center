@@ -3,10 +3,12 @@ import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ADMIN_TOKEN_KEY, API_BASE } from "../../config";
 import { LanguageSelector, useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
+  const notify = useNotifications();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,13 +34,14 @@ export default function AdminLoginPage() {
       }
       localStorage.setItem(ADMIN_TOKEN_KEY, body.token);
       window.dispatchEvent(new Event("admin-auth-changed"));
+      notify.success(t("Signed in to Nimona Medical Center Admin Panel."), t("Admin Login"));
       navigate("/dashboard", { replace: true });
     } catch (loginError) {
-      setError(
-        ["Login failed", "The server did not return an admin session."].includes(loginError.message)
-          ? loginError.message
-          : "Unable to sign in",
-      );
+      const msg = ["Login failed", "The server did not return an admin session."].includes(loginError.message)
+        ? loginError.message
+        : "Unable to sign in";
+      setError(msg);
+      notify.error(t(msg));
     } finally {
       setBusy(false);
     }

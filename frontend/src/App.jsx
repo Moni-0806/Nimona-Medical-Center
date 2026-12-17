@@ -16,6 +16,7 @@ import DoctorAppointments from "./doctor/ListPage/ListPage";
 import DoctorEditProfile from "./doctor/EditProfilePage/EditProfilePage";
 import Footer from "./components/Footer/Footer";
 import { useI18n } from "./i18n.jsx";
+import { NotificationProvider } from "./notifications/NotificationSystem.jsx";
 
 const ScrollButton = () => {
   const { t } = useI18n();
@@ -99,7 +100,9 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppContent />
+      <NotificationProvider>
+        <AppContent />
+      </NotificationProvider>
     </BrowserRouter>
   );
 }

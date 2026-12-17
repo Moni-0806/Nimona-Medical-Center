@@ -7,6 +7,7 @@ import {
   safelyDeleteImage,
   uploadImageFile,
 } from "./helpers.js";
+import { notifyMany } from "./notificationController.js";
 
 const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -100,6 +101,18 @@ export async function createService(req, res, next) {
       instructions: parseArray(body.instructions),
     });
     const data = normalize(service);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "success",
+        category: "service",
+        title: "Medical Service Created",
+        message: `${service.name} (ETB ${service.price}) was published to the service catalog.`,
+        link: "/services",
+        meta: { serviceId: String(service._id) },
+      },
+    ]);
     return res.status(201).json({ success: true, data, service: data });
   } catch (error) {
     return next(error);
@@ -135,6 +148,18 @@ export async function getService(req, res, next) {
     const service = await Service.findById(req.params.id);
     if (!service) return res.status(404).json({ success: false, message: "Service not found" });
     const data = normalize(service);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "info",
+        category: "service",
+        title: "Medical Service Updated",
+        message: `${service.name} details and schedule slots were updated.`,
+        link: "/services",
+        meta: { serviceId: String(service._id) },
+      },
+    ]);
     return res.json({ success: true, data, service: data });
   } catch (error) {
     return next(error);
@@ -189,6 +214,18 @@ export async function updateService(req, res, next) {
       await safelyDeleteImage(previousPublicId);
     }
     const data = normalize(service);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "info",
+        category: "service",
+        title: "Medical Service Updated",
+        message: `${service.name} details and schedule slots were updated.`,
+        link: "/services",
+        meta: { serviceId: String(service._id) },
+      },
+    ]);
     return res.json({ success: true, data, service: data });
   } catch (error) {
     return next(error);
@@ -201,6 +238,18 @@ export async function deleteService(req, res, next) {
     const service = await Service.findByIdAndDelete(req.params.id);
     if (!service) return res.status(404).json({ success: false, message: "Service not found" });
     await safelyDeleteImage(service.imagePublicId);
+    await notifyMany([
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "warning",
+        category: "service",
+        title: "Medical Service Removed",
+        message: `${service.name} was removed from the service catalog.`,
+        link: "/services",
+        meta: { serviceId: String(service._id) },
+      },
+    ]);
     return res.json({ success: true, message: "Service deleted" });
   } catch (error) {
     return next(error);

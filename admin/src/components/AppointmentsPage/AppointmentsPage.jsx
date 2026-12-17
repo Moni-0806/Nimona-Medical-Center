@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Banknote, Calendar, Search, X } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function formatDate(value, locale) {
   if (!value) return "";
@@ -41,6 +42,7 @@ function normalizeAppointment(appointment) {
 
 export default function AppointmentsPage() {
   const { t, lang } = useI18n();
+  const notify = useNotifications();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -131,8 +133,13 @@ export default function AppointmentsPage() {
             : item,
         ),
       );
+      notify.warning(
+        `${appointment.patientName} — ${appointment.doctorName}`,
+        t("Appointment Canceled"),
+      );
     } catch {
       setError("Failed to cancel appointment");
+      notify.error(t("Failed to cancel appointment"));
     }
   }
 

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -28,6 +29,7 @@ function formatSlot(dateValue, timeValue) {
 
 export default function AddService() {
   const { t, lang } = useI18n();
+  const notify = useNotifications();
   const { serviceId } = useParams();
   const fileRef = useRef(null);
   const [serviceName, setServiceName] = useState("");
@@ -149,7 +151,9 @@ export default function AddService() {
       if (!response.ok) {
         throw new Error("Could not save service");
       }
-      setMessage(serviceId ? "Service updated." : "Service added.");
+      const msg = serviceId ? "Service updated." : "Service added.";
+      setMessage(msg);
+      notify.success(t(msg));
       if (!serviceId) {
         setServiceName("");
         setAbout("");
@@ -163,6 +167,7 @@ export default function AddService() {
       }
     } catch {
       setError("Could not save service");
+      notify.error(t("Could not save service"));
     } finally {
       setLoading(false);
     }

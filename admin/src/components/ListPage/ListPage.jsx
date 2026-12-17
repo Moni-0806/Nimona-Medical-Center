@@ -12,9 +12,11 @@ import {
 } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 export default function ListPage() {
   const { t, lang } = useI18n();
+  const notify = useNotifications();
   const [doctors, setDoctors] = useState([]);
   const [expanded, setExpanded] = useState(null);
   const [query, setQuery] = useState("");
@@ -80,8 +82,10 @@ export default function ListPage() {
         current.filter((item) => (item._id || item.id) !== id),
       );
       setExpanded(null);
+      notify.warning(`${doctor.name} removed from directory.`, t("Doctor Removed"));
     } catch {
       setError("Failed to delete doctor");
+      notify.error(t("Failed to delete doctor"));
     }
   }
 

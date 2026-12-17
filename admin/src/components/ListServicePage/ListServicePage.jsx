@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { API_BASE, adminFetch } from "../../config";
 import { useI18n } from "../../i18n";
+import { useNotifications } from "../../notifications/notificationContext";
 
 export default function ListServicePage() {
   const { t, lang } = useI18n();
+  const { notify } = useNotifications();
 
   const [services, setServices] = useState([]);
   const [openDetails, setOpenDetails] = useState({});
@@ -25,18 +27,16 @@ export default function ListServicePage() {
   const [editForm, setEditForm] = useState(null);
   const fileRef = useRef();
 
-  // Toasts
-  const [toasts, setToasts] = useState([]);
   function addToast(
     message,
     type = "success",
     ttl = 3000,
-    position = "bottom-right",
-    animated = false
   ) {
-    const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, message, type, position, animated }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ttl);
+    notify({
+      type: type === "error" ? "error" : type === "warning" ? "warning" : type === "info" ? "info" : "success",
+      message: t(message),
+      duration: ttl,
+    });
   }
 
   const months = [
@@ -1129,93 +1129,6 @@ export default function ListServicePage() {
             {t("No services match your search.")}
           </div>
         )}
-      </div>
-
-      {/* Toast containers */}
-      <div className="fixed right-4 top-20 z-50 space-y-2.5">
-        {toasts
-          .filter((t) => t.position === "top-right")
-          .map((toast) => (
-            <div key={toast.id} className="transform transition-all">
-              <div
-                className={`max-w-sm rounded-2xl border px-4 py-3 shadow-lg backdrop-blur ${
-                  toast.type === "success"
-                    ? "border-emerald-200 bg-emerald-50/95 text-emerald-900"
-                    : "border-rose-200 bg-rose-50/95 text-rose-900"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <div
-                    className={
-                      toast.type === "success"
-                        ? "text-emerald-600"
-                        : "text-rose-600"
-                    }
-                  >
-                    <Check className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1 text-sm font-semibold">
-                    {t(toast.message)}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setToasts((current) =>
-                        current.filter((item) => item.id !== toast.id),
-                      )
-                    }
-                    aria-label={t("Dismiss")}
-                    className="text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-      </div>
-
-      <div className="fixed bottom-4 right-4 z-50 space-y-2.5">
-        {toasts
-          .filter((t) => t.position === "bottom-right")
-          .map((toast) => (
-            <div key={toast.id} className="transform transition-all">
-              <div
-                className={`max-w-sm rounded-2xl border px-4 py-3 shadow-lg backdrop-blur ${
-                  toast.type === "success"
-                    ? "border-emerald-200 bg-emerald-50/95 text-emerald-900"
-                    : "border-rose-200 bg-rose-50/95 text-rose-900"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <div
-                    className={
-                      toast.type === "success"
-                        ? "text-emerald-600"
-                        : "text-rose-600"
-                    }
-                  >
-                    <Check className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1 text-sm font-semibold">
-                    {t(toast.message)}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setToasts((current) =>
-                        current.filter((item) => item.id !== toast.id),
-                      )
-                    }
-                    aria-label={t("Dismiss")}
-                    className="text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
       </div>
     </main>
   );

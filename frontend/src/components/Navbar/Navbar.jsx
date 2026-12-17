@@ -4,6 +4,7 @@ import { SignInButton, SignOutButton, UserButton, useAuth } from "@clerk/react";
 import { Menu, X, LogOut, UserRound } from "lucide-react";
 import logoImage from "../../assets/logo.png";
 import { useI18n, LanguageSelector } from "../../i18n.jsx";
+import { PatientNotificationBell } from "../../notifications/NotificationSystem.jsx";
 
 const STORAGE_KEY = "doctorToken_v1";
 
@@ -117,6 +118,7 @@ export default function Navbar() {
 
           {isLoaded && isSignedIn ? (
             <div className="flex shrink-0 items-center gap-2">
+              <PatientNotificationBell />
               <UserButton />
               <SignOutButton>
                 <button

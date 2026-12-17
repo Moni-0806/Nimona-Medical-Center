@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { API_BASE } from "../../config/api";
 import { useI18n } from "../../i18n.jsx";
+import DoctorNavbar from "../Navbar/Navbar";
+import { useNotifications } from "../../notifications/notificationContext";
 
 function normalizeStatus(status) {
   const value = String(status || "pending").toLowerCase();
@@ -46,6 +48,7 @@ function statusTone(status) {
 
 export default function ListPage() {
   const { t } = useI18n();
+  const { success: notifySuccess, error: notifyError } = useNotifications();
   const { doctorId } = useParams();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,14 +111,21 @@ export default function ListPage() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body?.message || "Unable to update appointment.");
+      notifySuccess(
+        `Appointment updated to ${status}.`,
+        "Appointment Updated",
+      );
       await fetchAppointments();
-    } catch {
+    } catch (updateErr) {
       setError("common.requestFailed");
+      notifyError(updateErr?.message || t("common.requestFailed"));
     }
   }
 
   return (
-    <main className="doctor-appointments-page min-h-[calc(100vh-72px)] overflow-hidden bg-[linear-gradient(135deg,#edf9f5_0%,#f8fbfd_52%,#edf5fb_100%)] px-4 py-8 sm:px-6 sm:py-12">
+    <>
+      <DoctorNavbar />
+      <main className="doctor-appointments-page min-h-[calc(100vh-72px)] overflow-hidden bg-[linear-gradient(135deg,#edf9f5_0%,#f8fbfd_52%,#edf5fb_100%)] px-4 py-8 sm:px-6 sm:py-12">
       <div className="doctor-appointments-content mx-auto max-w-[1180px]">
         <Link
           to={doctorId ? `/doctor-admin/${encodeURIComponent(doctorId)}` : "/doctor-login"}
@@ -277,5 +287,6 @@ export default function ListPage() {
         </div>
       </div>
     </main>
+    </>
   );
 }

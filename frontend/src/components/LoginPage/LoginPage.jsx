@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
 import { API_BASE } from "../../config/api";
 import logoImage from "../../assets/logo.png";
 import { useI18n, LanguageSelector } from "../../i18n.jsx";
+import { useNotifications } from "../../notifications/notificationContext";
 
 const STORAGE_KEY = "doctorToken_v1";
 
 export default function LoginPage() {
   const { t } = useI18n();
+  const notify = useNotifications();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,10 +34,12 @@ export default function LoginPage() {
 
       localStorage.setItem(STORAGE_KEY, token);
       window.dispatchEvent(new Event("doctor-auth-changed"));
-      toast.success(t("login.success"));
+      notify.success(t("login.success"));
       navigate(`/doctor-admin/${doctorId}`);
     } catch (error) {
-      toast.error(error instanceof TypeError ? t("login.networkError") : error.message || t("login.failed"));
+      notify.error(
+        error instanceof TypeError ? t("login.networkError") : error.message || t("login.failed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -44,7 +47,6 @@ export default function LoginPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[linear-gradient(135deg,#edf8f4_0%,#f8fcfa_52%,#edf4fb_100%)] px-4 py-5">
-      <Toaster />
       <button type="button" onClick={() => navigate("/")} className="absolute left-5 top-5 flex items-center gap-2 text-[12px] font-bold text-slate-700 sm:left-8">
         <ArrowLeft size={16} />
         {t("common.back")}

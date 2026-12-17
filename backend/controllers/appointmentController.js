@@ -20,6 +20,7 @@ import {
   confirmChapaRecordPayment,
   expirePendingSlotBookings,
 } from "./paymentController.js";
+import { notifyMany } from "./notificationController.js";
 import {
   escapeRegex,
   isValidId,
@@ -140,6 +141,38 @@ export async function createAppointment(req, res, next) {
     }
 
     if (isFree || method === "Cash") {
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: req.clerkUserId,
+          type: "success",
+          category: "appointment",
+          title: "Appointment Booked",
+          message: `Your ${isFree ? "complimentary" : "Cash"} appointment with ${doctor.name} is scheduled for ${body.date} at ${body.time}.`,
+          link: "/appointments",
+          meta: { appointmentId: String(appointment._id || appointmentId) },
+        },
+        {
+          recipientRole: "doctor",
+          recipientId: String(doctor._id),
+          type: "info",
+          category: "appointment",
+          title: "New Patient Appointment",
+          message: `${String(body.patientName).trim()} booked an appointment for ${body.date} at ${body.time} (${isFree ? "Free" : "Cash"}).`,
+          link: `/doctor-admin/${String(doctor._id)}/appointments`,
+          meta: { appointmentId: String(appointment._id || appointmentId) },
+        },
+        {
+          recipientRole: "admin",
+          recipientId: "admin",
+          type: "info",
+          category: "appointment",
+          title: "New Doctor Booking",
+          message: `${String(body.patientName).trim()} booked ${doctor.name} on ${body.date} at ${body.time} (${isFree ? "Free" : "Cash"}).`,
+          link: "/appointments",
+          meta: { appointmentId: String(appointment._id || appointmentId) },
+        },
+      ]);
       return res.status(201).json({
         success: true,
         appointment,
@@ -173,6 +206,28 @@ export async function createAppointment(req, res, next) {
       const checkoutUrl = session.data.checkout_url;
       if (appointment.payment) appointment.payment.checkoutUrl = checkoutUrl;
       if (typeof appointment.save === "function") await appointment.save();
+      await notifyMany([
+        {
+          recipientRole: "patient",
+          recipientId: req.clerkUserId,
+          type: "info",
+          category: "payment",
+          title: "Complete Online Payment",
+          message: `Slot held for ${doctor.name} on ${body.date} at ${body.time}. Complete your ETB ${fee} Chapa payment to confirm.`,
+          link: "/appointments",
+          meta: { appointmentId: String(appointment._id || appointmentId), txRef },
+        },
+        {
+          recipientRole: "admin",
+          recipientId: "admin",
+          type: "info",
+          category: "appointment",
+          title: "Pending Online Doctor Booking",
+          message: `${String(body.patientName).trim()} initiated an online booking with ${doctor.name} (${body.date} at ${body.time}).`,
+          link: "/appointments",
+          meta: { appointmentId: String(appointment._id || appointmentId), txRef },
+        },
+      ]);
       return res.status(201).json({
         success: true,
         appointment,
@@ -288,7 +343,7 @@ export async function updateAppointment(req, res, next) {
     if (!isValidId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid appointment id" });
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
-    if (String(appointment.doctorId) !== String(req.doctorId)) {
+    if (!req.adminEmail && String(appointment.doctorId) !== String(req.doctorId)) {
       return res.status(403).json({ success: false, message: "Not authorized to update this appointment" });
     }
     const body = req.body || {};
@@ -326,6 +381,51 @@ export async function updateAppointment(req, res, next) {
       appointment.status = "Rescheduled";
     }
     await appointment.save();
+
+    const statusType =
+      appointment.status === "Canceled"
+        ? "warning"
+        : appointment.status === "Rescheduled"
+          ? "info"
+          : "success";
+    const statusNotifications = [];
+    if (appointment.createdBy) {
+      statusNotifications.push({
+        recipientRole: "patient",
+        recipientId: String(appointment.createdBy),
+        type: statusType,
+        category: "appointment",
+        title: `Appointment ${appointment.status}`,
+        message: `Your appointment with ${appointment.doctorName || "your doctor"} on ${appointment.date} at ${appointment.time} is now ${appointment.status}.`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      });
+    }
+    if (req.adminEmail && appointment.doctorId) {
+      statusNotifications.push({
+        recipientRole: "doctor",
+        recipientId: String(appointment.doctorId),
+        type: statusType,
+        category: "appointment",
+        title: `Appointment ${appointment.status} by Admin`,
+        message: `${appointment.patientName}'s appointment (${appointment.date} at ${appointment.time}) was updated to ${appointment.status}.`,
+        link: `/doctor-admin/${String(appointment.doctorId)}/appointments`,
+        meta: { appointmentId: String(appointment._id) },
+      });
+    } else if (!req.adminEmail) {
+      statusNotifications.push({
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: statusType,
+        category: "appointment",
+        title: `Appointment ${appointment.status} by Doctor`,
+        message: `${appointment.doctorName || "Doctor"} updated ${appointment.patientName}'s appointment (${appointment.date} at ${appointment.time}) to ${appointment.status}.`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      });
+    }
+    await notifyMany(statusNotifications);
+
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -356,6 +456,32 @@ export async function cancelAppointment(req, res, next) {
       return res.status(400).json({ success: false, message: errMessage });
     }
     await appointment.save();
+    await notifyMany([
+      appointment.createdBy
+        ? {
+            recipientRole: "patient",
+            recipientId: String(appointment.createdBy),
+            type: "warning",
+            category: "appointment",
+            title: "Appointment Canceled",
+            message: `Your appointment with ${appointment.doctorName || "your doctor"} on ${appointment.date} at ${appointment.time} was canceled by clinic administration.`,
+            link: "/appointments",
+            meta: { appointmentId: String(appointment._id) },
+          }
+        : null,
+      appointment.doctorId
+        ? {
+            recipientRole: "doctor",
+            recipientId: String(appointment.doctorId),
+            type: "warning",
+            category: "appointment",
+            title: "Appointment Canceled by Admin",
+            message: `${appointment.patientName}'s appointment on ${appointment.date} at ${appointment.time} was canceled.`,
+            link: `/doctor-admin/${String(appointment.doctorId)}/appointments`,
+            meta: { appointmentId: String(appointment._id) },
+          }
+        : null,
+    ]);
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -379,6 +505,40 @@ export async function cancelMyAppointment(req, res, next) {
       return res.status(400).json({ success: false, message: errMessage });
     }
     await appointment.save();
+    await notifyMany([
+      {
+        recipientRole: "patient",
+        recipientId: String(req.clerkUserId),
+        type: "warning",
+        category: "appointment",
+        title: "Appointment Canceled",
+        message: `You canceled your appointment with ${appointment.doctorName || "your doctor"} on ${appointment.date} at ${appointment.time}.`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      },
+      appointment.doctorId
+        ? {
+            recipientRole: "doctor",
+            recipientId: String(appointment.doctorId),
+            type: "warning",
+            category: "appointment",
+            title: "Patient Canceled Appointment",
+            message: `${appointment.patientName || "A patient"} canceled their appointment for ${appointment.date} at ${appointment.time}.`,
+            link: `/doctor-admin/${String(appointment.doctorId)}/appointments`,
+            meta: { appointmentId: String(appointment._id) },
+          }
+        : null,
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "warning",
+        category: "appointment",
+        title: "Patient Canceled Booking",
+        message: `${appointment.patientName || "Patient"} canceled appointment with ${appointment.doctorName || "doctor"} (${appointment.date} at ${appointment.time}).`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      },
+    ]);
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);
@@ -458,6 +618,41 @@ export async function rescheduleMyAppointment(req, res, next) {
       }
       throw saveError;
     }
+
+    await notifyMany([
+      {
+        recipientRole: "patient",
+        recipientId: String(req.clerkUserId),
+        type: "info",
+        category: "appointment",
+        title: "Appointment Rescheduled",
+        message: `Your appointment with ${appointment.doctorName || doctor.name} has been moved to ${date} at ${time}.`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      },
+      appointment.doctorId
+        ? {
+            recipientRole: "doctor",
+            recipientId: String(appointment.doctorId),
+            type: "info",
+            category: "appointment",
+            title: "Appointment Rescheduled by Patient",
+            message: `${appointment.patientName || "Patient"} rescheduled their appointment to ${date} at ${time}.`,
+            link: `/doctor-admin/${String(appointment.doctorId)}/appointments`,
+            meta: { appointmentId: String(appointment._id) },
+          }
+        : null,
+      {
+        recipientRole: "admin",
+        recipientId: "admin",
+        type: "info",
+        category: "appointment",
+        title: "Doctor Booking Rescheduled",
+        message: `${appointment.patientName || "Patient"} rescheduled ${appointment.doctorName || doctor.name} to ${date} at ${time}.`,
+        link: "/appointments",
+        meta: { appointmentId: String(appointment._id) },
+      },
+    ]);
 
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {

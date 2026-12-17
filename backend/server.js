@@ -10,6 +10,12 @@ import appointmentRoutes from "./routes/appointmentRoutes.js";
 import serviceAppointmentRoutes from "./routes/serviceAppointmentRoutes.js";
 import adminAuthRoutes from "./routes/adminAuthRoutes.js";
 import { stripeWebhook } from "./controllers/stripeController.js";
+import {
+  chapaCallback,
+  chapaWebhook,
+  expirePendingBookings,
+} from "./controllers/paymentController.js";
+import { validateChapaConfig } from "./config/chapa.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -23,10 +29,23 @@ app.use(
       "http://localhost:5174",
     ].filter(Boolean),
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "Stripe-Signature"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Stripe-Signature",
+      "x-chapa-signature",
+      "chapa-signature",
+    ],
     maxAge: 86400,
   }),
 );
+
+app.post(
+  "/api/payments/chapa/webhook",
+  express.raw({ type: "application/json" }),
+  chapaWebhook,
+);
+app.get("/api/payments/chapa/callback", chapaCallback);
 
 app.post(
   "/api/stripe/webhook",
@@ -110,10 +129,22 @@ app.use((error, req, res, next) => {
   });
 });
 
+const chapaStatus = validateChapaConfig();
+if (chapaStatus.warning) {
+  console.warn(`Chapa config notice: ${chapaStatus.warning}`);
+}
+
 const port = Number(process.env.PORT || 4000);
 
 connectDatabase()
   .then(() => {
+    const expiryTimer = setInterval(() => {
+      expirePendingBookings().catch((error) => {
+        console.error("Expired pending booking cleanup error:", error.message);
+      });
+    }, 5 * 60 * 1000);
+    if (typeof expiryTimer.unref === "function") expiryTimer.unref();
+
     app.listen(port, () => {
       console.log(`Backend running at http://localhost:${port}`);
     });

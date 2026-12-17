@@ -314,15 +314,14 @@ export default function DoctorDetail() {
 
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        const message = t("common.requestFailed");
+        const message = body?.message || t("common.requestFailed");
         toast.error(message, { position: "top-center" });
         setIsSubmitting(false);
         return;
       }
 
-      // If checkoutUrl is returned -> redirect to Stripe Checkout
+      // If checkoutUrl is returned -> redirect to Chapa Checkout
       if (body.checkoutUrl) {
-        // redirect user to Stripe Checkout
         window.location.href = body.checkoutUrl;
         return;
       }

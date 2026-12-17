@@ -10,12 +10,16 @@ import {
 } from "../controllers/serviceAppointmentController.js";
 import { requireAdminAuth } from "../middleware/adminAuth.js";
 import { requireClerkAuth } from "../middleware/auth.js";
+import {
+  bookingRateLimit,
+  paymentVerifyRateLimit,
+} from "../middleware/rateLimit.js";
 
 const router = Router();
 
 router.get("/me", requireClerkAuth, getMyServiceAppointments);
-router.post("/", requireClerkAuth, createServiceAppointment);
-router.post("/confirm-payment", requireClerkAuth, confirmServicePayment);
+router.post("/", bookingRateLimit, requireClerkAuth, createServiceAppointment);
+router.post("/confirm-payment", paymentVerifyRateLimit, requireClerkAuth, confirmServicePayment);
 router.get("/stats/summary", requireAdminAuth, getServiceAppointmentStats);
 router.get("/", requireAdminAuth, getServiceAppointments);
 router.put("/:id", requireAdminAuth, updateServiceAppointment);

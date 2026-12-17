@@ -325,7 +325,7 @@ export default function ServiceDetail() {
       }
 
       if (!res.ok) {
-        setSubmitError("common.requestFailed");
+        setSubmitError(json?.message || "common.requestFailed");
         setSubmitting(false);
         return;
       }

@@ -91,7 +91,7 @@ const serviceAppointmentSchema = new mongoose.Schema(
       },
       status: {
         type: String,
-        enum: ["Pending", "Paid", "Confirmed", "Canceled", "Refunded"],
+        enum: ["Pending", "Paid", "Confirmed", "Failed", "Canceled", "Refunded"],
         default: "Pending",
       },
       amount: {
@@ -99,9 +99,40 @@ const serviceAppointmentSchema = new mongoose.Schema(
         required: true,
         min: 0,
       },
+      provider: {
+        type: String,
+        enum: ["", "chapa", "stripe", "cash", "free"],
+        default: "",
+      },
       providerId: {
         type: String,
         default: "",
+      },
+      providerReference: {
+        type: String,
+        default: "",
+      },
+      txRef: {
+        type: String,
+        default: null,
+      },
+      currency: {
+        type: String,
+        default: "ETB",
+      },
+      mode: {
+        type: String,
+        enum: ["", "test", "live"],
+        default: "",
+      },
+      checkoutUrl: {
+        type: String,
+        default: "",
+      },
+      expiresAt: {
+        type: Date,
+        default: null,
+        index: true,
       },
       paidAt: {
         type: Date,
@@ -124,6 +155,26 @@ const serviceAppointmentSchema = new mongoose.Schema(
     },
   },
   { timestamps: true },
+);
+
+serviceAppointmentSchema.index(
+  { serviceId: 1, date: 1, hour: 1, minute: 1, ampm: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["Pending", "Confirmed", "Completed", "Rescheduled"] },
+    },
+  },
+);
+
+serviceAppointmentSchema.index(
+  { "payment.txRef": 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      "payment.txRef": { $type: "string" },
+    },
+  },
 );
 
 export default mongoose.model("ServiceAppointment", serviceAppointmentSchema);

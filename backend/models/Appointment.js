@@ -82,9 +82,40 @@ const appointmentSchema = new mongoose.Schema(
         type: Number,
         default: 0,
       },
+      provider: {
+        type: String,
+        enum: ["", "chapa", "stripe", "cash", "free"],
+        default: "",
+      },
       providerId: {
         type: String,
         default: "",
+      },
+      providerReference: {
+        type: String,
+        default: "",
+      },
+      txRef: {
+        type: String,
+        default: null,
+      },
+      currency: {
+        type: String,
+        default: "ETB",
+      },
+      mode: {
+        type: String,
+        enum: ["", "test", "live"],
+        default: "",
+      },
+      checkoutUrl: {
+        type: String,
+        default: "",
+      },
+      expiresAt: {
+        type: Date,
+        default: null,
+        index: true,
       },
       meta: {
         type: mongoose.Schema.Types.Mixed,
@@ -116,6 +147,26 @@ const appointmentSchema = new mongoose.Schema(
     },
   },
   { timestamps: true },
+);
+
+appointmentSchema.index(
+  { doctorId: 1, date: 1, time: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["Pending", "Confirmed", "Completed", "Rescheduled"] },
+    },
+  },
+);
+
+appointmentSchema.index(
+  { "payment.txRef": 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      "payment.txRef": { $type: "string" },
+    },
+  },
 );
 
 export default mongoose.model("Appointment", appointmentSchema);

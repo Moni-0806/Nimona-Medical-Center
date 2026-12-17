@@ -1,6 +1,25 @@
+import mongoose from "mongoose";
 import ServiceAppointment from "../models/serviceAppointment.js";
 import Service from "../models/Service.js";
-import { stripe, getFrontendBase } from "../config/stripe.js";
+import { stripe } from "../config/stripe.js";
+import {
+  ChapaApiError,
+  generateTxRef,
+  getBackendBase,
+  getCheckoutExpiryMinutes,
+  getFrontendBase,
+  getPaymentCurrency,
+  initializeTransaction,
+  isChapaConfigured,
+  normalizeEthiopianPhone,
+  sanitizeCustomization,
+  sanitizeEmail,
+  splitPatientName,
+} from "../config/chapa.js";
+import {
+  confirmChapaRecordPayment,
+  expirePendingSlotBookings,
+} from "./paymentController.js";
 import { escapeRegex, isValidId, pagination } from "./helpers.js";
 
 const isDate = (date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || ""));
@@ -50,6 +69,18 @@ export async function createServiceAppointment(req, res, next) {
     const service = await Service.findById(body.serviceId);
     if (!service) return res.status(404).json({ success: false, message: "Service not found" });
     if (!service.available) return res.status(409).json({ success: false, message: "Service is currently unavailable" });
+    await expirePendingSlotBookings(
+      ServiceAppointment,
+      {
+        serviceId: service._id,
+        date: body.date,
+        hour: time.hour,
+        minute: time.minute,
+        ampm: time.ampm,
+      },
+      { isService: true },
+    );
+
     const existing = await ServiceAppointment.exists({
       serviceId: service._id,
       date: body.date,
@@ -63,32 +94,70 @@ export async function createServiceAppointment(req, res, next) {
     const fee = Number(service.price || 0);
     const method = String(body.paymentMethod || "Online").toLowerCase() === "cash" ? "Cash" : "Online";
     const isFree = fee === 0;
-    appointment = await ServiceAppointment.create({
-      patientName: String(body.patientName).trim(),
-      mobile: String(body.mobile).trim(),
-      age: body.age === "" || body.age === undefined ? null : Number(body.age),
-      gender: body.gender || "",
-      email: body.email || "",
-      serviceId: service._id,
-      serviceName: service.name,
-      serviceImage: {
-        url: service.imageUrl || body.serviceImageUrl || "",
-        publicId: service.imagePublicId || body.serviceImagePublicId || "",
-      },
-      fees: fee,
-      date: body.date,
-      ...time,
-      status: isFree ? "Confirmed" : "Pending",
-      payment: {
-        method,
-        status: isFree ? "Paid" : "Pending",
-        amount: fee,
-        paidAt: isFree ? new Date() : null,
-        meta: body.meta && typeof body.meta === "object" ? body.meta : {},
-      },
-      notes: body.notes || "",
-      createdBy: req.clerkUserId,
-    });
+    const currency = getPaymentCurrency();
+    const appointmentId = new mongoose.Types.ObjectId();
+    const txRef = !isFree && method === "Online" ? generateTxRef("nmc-svc", appointmentId) : null;
+    const expiresAt =
+      !isFree && method === "Online"
+        ? new Date(Date.now() + getCheckoutExpiryMinutes() * 60 * 1000)
+        : null;
+
+    if (!isFree && method === "Online") {
+      if (!isChapaConfigured()) {
+        return res.status(503).json({
+          success: false,
+          message: "Chapa online payment is not configured on the server",
+        });
+      }
+      if (!getFrontendBase(req)) {
+        return res.status(500).json({
+          success: false,
+          message: "Frontend URL could not be determined. Set FRONTEND_URL.",
+        });
+      }
+    }
+
+    try {
+      appointment = await ServiceAppointment.create({
+        _id: appointmentId,
+        patientName: String(body.patientName).trim(),
+        mobile: String(body.mobile).trim(),
+        age: body.age === "" || body.age === undefined ? null : Number(body.age),
+        gender: body.gender || "",
+        email: sanitizeEmail(body.email) || "",
+        serviceId: service._id,
+        serviceName: service.name,
+        serviceImage: {
+          url: service.imageUrl || body.serviceImageUrl || "",
+          publicId: service.imagePublicId || body.serviceImagePublicId || "",
+        },
+        fees: fee,
+        date: body.date,
+        ...time,
+        status: isFree ? "Confirmed" : "Pending",
+        payment: {
+          method,
+          status: isFree ? "Paid" : "Pending",
+          amount: fee,
+          provider: isFree ? "free" : method === "Cash" ? "cash" : "chapa",
+          txRef,
+          currency,
+          expiresAt,
+          paidAt: isFree ? new Date() : null,
+          meta: body.meta && typeof body.meta === "object" ? body.meta : {},
+        },
+        notes: body.notes || "",
+        createdBy: req.clerkUserId,
+      });
+    } catch (createError) {
+      if (createError?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: "This service appointment slot is already booked",
+        });
+      }
+      throw createError;
+    }
 
     if (isFree || method === "Cash") {
       return res.status(201).json({
@@ -97,55 +166,50 @@ export async function createServiceAppointment(req, res, next) {
         checkoutUrl: null,
       });
     }
-    if (!stripe) {
-      await appointment.deleteOne();
-      appointment = null;
-      return res.status(503).json({ success: false, message: "Stripe is not configured on the server" });
-    }
+
     const frontendBase = getFrontendBase(req);
-    if (!frontendBase) {
-      await appointment.deleteOne();
-      appointment = null;
-      return res.status(500).json({ success: false, message: "Frontend URL could not be determined. Set FRONTEND_URL." });
-    }
+    const backendBase = getBackendBase(req);
+    const { firstName, lastName } = splitPatientName(body.patientName);
+
     try {
-      const session = await stripe.checkout.sessions.create({
-        mode: "payment",
-        payment_method_types: ["card"],
-        customer_email: body.email || undefined,
-        line_items: [
-          {
-            price_data: {
-              currency: (process.env.PAYMENT_CURRENCY || "etb").toLowerCase(),
-              product_data: {
-                name: `Service: ${service.name.slice(0, 60)}`,
-                description: `Appointment on ${body.date} at ${time.hour}:${String(time.minute).padStart(2, "0")} ${time.ampm}`,
-              },
-              unit_amount: Math.round(fee * 100),
-            },
-            quantity: 1,
-          },
-        ],
-        success_url: `${frontendBase}/service-appointment/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${frontendBase}/service-appointment/cancel`,
-        metadata: {
-          appointmentId: String(appointment._id),
-          serviceId: String(service._id),
-          clerkUserId: req.clerkUserId,
-        },
-      });
-      appointment.payment.sessionId = session.id;
-      await appointment.save();
+      const chapaPayload = {
+        amount: String(fee),
+        currency,
+        email: sanitizeEmail(body.email) || "patient@nimonamedical.com",
+        first_name: firstName,
+        last_name: lastName,
+        phone_number: normalizeEthiopianPhone(body.mobile),
+        tx_ref: txRef,
+        return_url: `${frontendBase}/service-appointment/success?tx_ref=${encodeURIComponent(txRef)}`,
+        ...(backendBase
+          ? { callback_url: `${backendBase}/api/payments/chapa/callback` }
+          : {}),
+        customization: sanitizeCustomization(
+          "Nimona Medical",
+          `Service ${service.name} on ${body.date}`,
+        ),
+      };
+      const session = await initializeTransaction(chapaPayload);
+      const checkoutUrl = session.data.checkout_url;
+      if (appointment.payment) appointment.payment.checkoutUrl = checkoutUrl;
+      if (typeof appointment.save === "function") await appointment.save();
       return res.status(201).json({
         success: true,
         appointment,
-        checkoutUrl: session.url || null,
+        txRef,
+        checkoutUrl,
       });
     } catch (error) {
-      await appointment.deleteOne();
+      if (typeof appointment?.deleteOne === "function") {
+        await appointment.deleteOne();
+      }
       appointment = null;
-      console.error("Stripe Checkout session creation failed:", error.message);
-      return res.status(502).json({ success: false, message: "Could not create a checkout session" });
+      console.error("Chapa Checkout session creation failed:", error.message);
+      const status = error instanceof ChapaApiError ? error.status : 502;
+      return res.status(status).json({
+        success: false,
+        message: "Could not create an online checkout session. Please try again or pay in cash.",
+      });
     }
   } catch (error) {
     return next(error);
@@ -338,8 +402,66 @@ export async function getServiceAppointmentStats(req, res, next) {
 
 export async function confirmServicePayment(req, res, next) {
   try {
-    const sessionId = req.body?.session_id || req.body?.sessionId || req.query.session_id || req.query.sessionId;
-    if (!sessionId) return res.status(400).json({ success: false, message: "session_id is required" });
+    const txRef = String(
+      req.body?.tx_ref ||
+        req.body?.txRef ||
+        req.body?.trx_ref ||
+        req.query?.tx_ref ||
+        req.query?.txRef ||
+        req.query?.trx_ref ||
+        "",
+    ).trim();
+    const appointmentId = String(
+      req.body?.appointmentId || req.query?.appointmentId || "",
+    ).trim();
+    const sessionId = String(
+      req.body?.session_id ||
+        req.body?.sessionId ||
+        req.query?.session_id ||
+        req.query?.sessionId ||
+        "",
+    ).trim();
+
+    if (txRef || appointmentId) {
+      if (appointmentId && !isValidId(appointmentId)) {
+        return res.status(400).json({ success: false, message: "Invalid appointment id" });
+      }
+      const query = txRef
+        ? { "payment.txRef": txRef, createdBy: req.clerkUserId }
+        : { _id: appointmentId, createdBy: req.clerkUserId };
+      const existing = await ServiceAppointment.findOne(query);
+      if (!existing) {
+        return res.status(404).json({
+          success: false,
+          message: "Service appointment not found for this payment reference",
+        });
+      }
+      const result = await confirmChapaRecordPayment(
+        ServiceAppointment,
+        existing,
+        txRef || existing.payment?.txRef,
+        { isService: true },
+      );
+      if (!result.ok) {
+        return res.status(result.status || 409).json({
+          success: false,
+          message: result.message,
+        });
+      }
+      return res.json({
+        success: true,
+        appointment: result.appointment,
+        data: result.appointment,
+        alreadyPaid: Boolean(result.alreadyPaid),
+      });
+    }
+
+    if (!sessionId) {
+      return res.status(400).json({
+        success: false,
+        message: "tx_ref, appointmentId, or session_id is required",
+      });
+    }
     if (!stripe) return res.status(503).json({ success: false, message: "Stripe is not configured on the server" });
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     if (session.payment_status !== "paid") {
@@ -362,6 +484,12 @@ export async function confirmServicePayment(req, res, next) {
     }
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
+    if (error instanceof ChapaApiError) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
     return next(error);
   }
 }

@@ -332,17 +332,133 @@ export async function updateAppointment(req, res, next) {
   }
 }
 
+function applyCancelTransition(appointment) {
+  if (appointment.status === "Completed") {
+    return "Cannot cancel a completed appointment";
+  }
+  if (appointment.status === "Canceled") {
+    return "Appointment is already canceled";
+  }
+  appointment.status = "Canceled";
+  if (appointment.payment?.status !== "Paid") {
+    appointment.payment.status = "Canceled";
+  }
+  return null;
+}
+
 export async function cancelAppointment(req, res, next) {
   try {
     if (!isValidId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid appointment id" });
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
-    if (appointment.status === "Completed") {
-      return res.status(400).json({ success: false, message: "Cannot cancel a completed appointment" });
+    const errMessage = applyCancelTransition(appointment);
+    if (errMessage) {
+      return res.status(400).json({ success: false, message: errMessage });
     }
-    appointment.status = "Canceled";
-    if (appointment.payment.status !== "Paid") appointment.payment.status = "Canceled";
     await appointment.save();
+    return res.json({ success: true, appointment, data: appointment });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function cancelMyAppointment(req, res, next) {
+  try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid appointment id" });
+    }
+    const appointment = await Appointment.findById(req.params.id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: "Appointment not found" });
+    }
+    if (String(appointment.createdBy) !== String(req.clerkUserId)) {
+      return res.status(403).json({ success: false, message: "Not authorized to cancel this appointment" });
+    }
+    const errMessage = applyCancelTransition(appointment);
+    if (errMessage) {
+      return res.status(400).json({ success: false, message: errMessage });
+    }
+    await appointment.save();
+    return res.json({ success: true, appointment, data: appointment });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function rescheduleMyAppointment(req, res, next) {
+  try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid appointment id" });
+    }
+    const appointment = await Appointment.findById(req.params.id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: "Appointment not found" });
+    }
+    if (String(appointment.createdBy) !== String(req.clerkUserId)) {
+      return res.status(403).json({ success: false, message: "Not authorized to reschedule this appointment" });
+    }
+    if (["Completed", "Canceled"].includes(appointment.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot reschedule a completed or canceled appointment",
+      });
+    }
+
+    const body = req.body || {};
+    const date = String(body.date ?? appointment.date).trim();
+    const time = String(body.time ?? appointment.time).trim();
+    if (!isDate(date) || !time) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid date (YYYY-MM-DD) and time are required",
+      });
+    }
+    if (date === appointment.date && time === String(appointment.time)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a different date or time slot to reschedule",
+      });
+    }
+
+    const doctor = await Doctor.findById(appointment.doctorId);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: "Doctor not found" });
+    }
+    if (doctor.availability === "Unavailable") {
+      return res.status(409).json({ success: false, message: "Doctor is currently unavailable" });
+    }
+
+    await expirePendingSlotBookings(
+      Appointment,
+      { doctorId: appointment.doctorId, date, time },
+      { isService: false },
+    );
+
+    const conflict = await Appointment.exists({
+      _id: { $ne: appointment._id },
+      doctorId: appointment.doctorId,
+      date,
+      time,
+      status: { $ne: "Canceled" },
+    });
+    if (conflict) {
+      return res.status(409).json({ success: false, message: "This appointment slot is already booked" });
+    }
+
+    appointment.rescheduledTo = { date, time };
+    appointment.date = date;
+    appointment.time = time;
+    appointment.status = "Rescheduled";
+
+    try {
+      await appointment.save();
+    } catch (saveError) {
+      if (saveError?.code === 11000) {
+        return res.status(409).json({ success: false, message: "This appointment slot is already booked" });
+      }
+      throw saveError;
+    }
+
     return res.json({ success: true, appointment, data: appointment });
   } catch (error) {
     return next(error);

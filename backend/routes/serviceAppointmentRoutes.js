@@ -1,11 +1,13 @@
 import { Router } from "express";
 import {
+  cancelMyServiceAppointment,
   cancelServiceAppointment,
   confirmServicePayment,
   createServiceAppointment,
   getMyServiceAppointments,
   getServiceAppointmentStats,
   getServiceAppointments,
+  rescheduleMyServiceAppointment,
   updateServiceAppointment,
 } from "../controllers/serviceAppointmentController.js";
 import { requireAdminAuth } from "../middleware/adminAuth.js";
@@ -18,6 +20,8 @@ import {
 const router = Router();
 
 router.get("/me", requireClerkAuth, getMyServiceAppointments);
+router.post("/me/:id/cancel", bookingRateLimit, requireClerkAuth, cancelMyServiceAppointment);
+router.patch("/me/:id/reschedule", bookingRateLimit, requireClerkAuth, rescheduleMyServiceAppointment);
 router.post("/", bookingRateLimit, requireClerkAuth, createServiceAppointment);
 router.post("/confirm-payment", paymentVerifyRateLimit, requireClerkAuth, confirmServicePayment);
 router.get("/stats/summary", requireAdminAuth, getServiceAppointmentStats);
